@@ -672,34 +672,45 @@ def get_text_features_neg(model, dataset, text_prompt, text_center, ood_number):
                 text_features_neg.append(class_embeddings)
 
         ############################ Avoiding unnecessary computation for text_features_unselected
-        # text_features_unselected = text_features_neg
-        # print('not calculating the unselected text for time saving')
-        text_features_unselected = []
-        for classname in tqdm(unselected_adj_text):
-            texts = [template.format(classname) for template in adj_imagenet_template]  # format with class
-            texts = clip.tokenize(texts).cuda()  # tokenize
-            class_embeddings = model.encode_text(texts)  # embed with text encoder
-            class_embeddings /= class_embeddings.norm(dim=-1, keepdim=True)
-            if text_center:
-                class_embedding = class_embeddings.mean(dim=0)
-                class_embedding /= class_embedding.norm()
-                text_features_unselected.append(class_embedding)
-            else:
-                text_features_unselected.append(class_embeddings)
+        # Cache the expensive unselected-text encoding:
+        # - first run: compute then save
+        # - later runs: directly load
+        cache_dir = './data/txtfiles_output/'
+        cache_path = os.path.join(cache_dir, 'text_features_unselected.pth')
 
-        for classname in tqdm(unselected_noun_text):
-            texts = [template.format(classname) for template in templates]  # format with class
-            texts = clip.tokenize(texts).cuda()  # tokenize
-            class_embeddings = model.encode_text(texts)  # embed with text encoder
-            class_embeddings /= class_embeddings.norm(dim=-1, keepdim=True)
-            if text_center:
-                class_embedding = class_embeddings.mean(dim=0)
-                class_embedding /= class_embedding.norm()
-                text_features_unselected.append(class_embedding)
-            else:
-                text_features_unselected.append(class_embeddings)
+        if os.path.exists(cache_path):
+            print(f'Loading cached text_features_unselected from: {cache_path}')
+            text_features_unselected = torch.load(cache_path).cuda()
+        else:
+            print(f'Building text_features_unselected and saving to: {cache_path}')
+            text_features_unselected = []
+            for classname in tqdm(unselected_adj_text):
+                texts = [template.format(classname) for template in adj_imagenet_template]  # format with class
+                texts = clip.tokenize(texts).cuda()  # tokenize
+                class_embeddings = model.encode_text(texts)  # embed with text encoder
+                class_embeddings /= class_embeddings.norm(dim=-1, keepdim=True)
+                if text_center:
+                    class_embedding = class_embeddings.mean(dim=0)
+                    class_embedding /= class_embedding.norm()
+                    text_features_unselected.append(class_embedding)
+                else:
+                    text_features_unselected.append(class_embeddings)
 
-        text_features_unselected = torch.stack(text_features_unselected, dim=1).cuda() # 512*1000  or  torch.Size([7, 10000, 512])
+            for classname in tqdm(unselected_noun_text):
+                texts = [template.format(classname) for template in templates]  # format with class
+                texts = clip.tokenize(texts).cuda()  # tokenize
+                class_embeddings = model.encode_text(texts)  # embed with text encoder
+                class_embeddings /= class_embeddings.norm(dim=-1, keepdim=True)
+                if text_center:
+                    class_embedding = class_embeddings.mean(dim=0)
+                    class_embedding /= class_embedding.norm()
+                    text_features_unselected.append(class_embedding)
+                else:
+                    text_features_unselected.append(class_embeddings)
+
+            text_features_unselected = torch.stack(text_features_unselected, dim=1).cuda()# 512*1000  or  torch.Size([7, 10000, 512])
+            torch.save(text_features_unselected.detach().cpu(), cache_path)
+
         text_features_neg = torch.stack(text_features_neg, dim=1).cuda() # 512*1000  or  torch.Size([7, 10000, 512])
 
     text_features_id_ood = torch.cat((text_features, text_features_neg), dim=1)
