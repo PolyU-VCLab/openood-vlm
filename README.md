@@ -156,10 +156,11 @@ If you find our repository useful for your research, please consider citing our 
   year={2026}
 }
 
-@article{zhu2025ants,
-  title={ANTS: Adaptive Negative Textual Space Shaping for OOD Detection via Test-Time MLLM Understanding and Reasoning},
+@inproceedings{zhu2026ants,
+  title={Ants: Adaptive negative textual space shaping for ood detection via test-time mllm understanding and reasoning},
   author={Zhu, Wenjie and Zhang, Yabin and Jin, Xin and Zeng, Wenjun and Zhang, Lei},
-  journal={IEEE/CVF conference on computer vision and pattern recognition},
+  booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  pages={20--30},
   year={2026}
 }
 
