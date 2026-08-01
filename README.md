@@ -137,7 +137,6 @@ The codebase is intentionally modular. In most cases, a new method can be develo
 | **DDE** | ECCV 2026 | Zero-shot noisy TTA | Models positive image-feature distributions and negative-label distributions for robust online ID classification and OOD filtering | `bash scripts/ood/dde/imagenet.sh` |
 | **TANL** | CVPR 2026 | Zero-shot, training-free | Dynamically estimates label activation on the test stream and selects distribution-adaptive negative labels | `bash scripts/ood/TANL/official.sh` |
 | **ANTS** | CVPR 2026 Oral | Zero-shot, training-free | Uses MLLM understanding and reasoning to construct expressive and visually similar negative textual spaces | `bash scripts/ood/ants/imagenet.sh` |
-| **KR-NFT** | ACM MM 2025 | Few-shot feature tuning | Separates positive and negative feature spaces while regularizing pretrained knowledge for better unseen-class and unseen-style generalization | [Code](https://github.com/ZhuWenjie98/KRNFT) |
 | **AdaNeg** | NeurIPS 2024 | Training-free test-time OOD | Builds task-adaptive and sample-adaptive negative proxies from a visual memory bank | `bash scripts/ood/adaneg/imagenet.sh` |
 | **LAPT** | ECCV 2024 | Automated prompt tuning | Learns distribution-aware prompts using ID class names and automatically mined negative labels | `bash scripts/ood/lapt/test.sh` |
 
