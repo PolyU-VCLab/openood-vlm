@@ -40,24 +40,8 @@ The codebase is intentionally modular. In most cases, a new method can be develo
 
 ### Research Landscape
 
-```mermaid
-flowchart LR
-    A["OpenOOD-VLM"] --> B["Training-based Adaptation"]
-    A --> C["Training-free OOD Detection"]
-    A --> D["Zero-shot Noisy TTA"]
+![Research Landscape](assets/paper_figures/landscape.png)
 
-    B --> B1["LAPT<br/>Automated Prompt Tuning"]
-    B --> B2["KR-NFT<br/>Generalized Feature Tuning"]
-
-    C --> C1["MCM / NegLabel<br/>Reproduced Baselines"]
-    C --> C2["AdaNeg<br/>Adaptive Negative Proxies"]
-    C --> C3["ANTS<br/>MLLM-shaped Negative Space"]
-    C --> C4["TANL<br/>Activated Negative Labels"]
-
-    D --> D1["DDE<br/>Dual Distribution Estimation"]
-```
-
----
 
 ## Research Updates
 
