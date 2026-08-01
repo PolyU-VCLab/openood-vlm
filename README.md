@@ -178,7 +178,7 @@ flowchart LR
       <br />
       Core contributor and maintainer
       <br />
-      <sub>VLM-based OOD detection · negative-label learning · test-time adaptation</sub>
+      <sub>VLM-based OOD detection · Multi-modal foundation models</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://github.com/ZhuWenjie98">
@@ -188,7 +188,7 @@ flowchart LR
       <br />
       Core contributor and maintainer
       <br />
-      <sub>Generalized OOD detection · MLLM reasoning · noisy test-time adaptation</sub>
+      <sub>VLM-based OOD detection  · Test-time adaptation</sub>
     </td>
   </tr>
 </table>
