@@ -1,54 +1,138 @@
-# ############################################################ 
-## final results. AdaNeg on ImageNet
-############################################################ 
-#!/bin/bash
-prompt=nice
-in_score=far_only # ada or far_only or near_only // recommend use far_only for far-ood and near_only for near-ood, this will achieve more accurate results
-random_permute=True
-backbone=ViT-B/16
-neglabel_init_flag=False
-eta=0.50 # 0.75 0.50 0.25
-# imagenet_traditional_four_ood
-mllm_model_type=BLIP2 # LLAVA QWEN BLIP2 // Near-OOD must use LLAVA or QWEN, Far-OOD can use BLIP2 to accelerate
-for group_num in 100  # 100 50 10
-do
-    for ens_stop_step in 10  # 20 10 5, use 5 will be more fast, use 20 get the best results
-    do
-        for datasetconfig in imagenet_traditional_four_ood
-        do
-            CUDA_VISIBLE_DEVICES=4 python main.py \
-            --config configs/datasets/imagenet/${datasetconfig}.yml \
-            configs/networks/fixed_clip.yml \
-            configs/pipelines/test/test_fsood.yml \
-            configs/preprocessors/base_preprocessor.yml \
-            configs/postprocessors/ants.yml \
-            --dataset.test.batch_size 256 \
-            --ood_dataset.batch_size 256 \
-            --dataset.train.few_shot 0 \
-            --dataset.num_classes 11000 \
-            --ood_dataset.num_classes 11000 \
-            --evaluator.name ood_clip_tta \
-            --network.name fixedclip_negoodprompt \
-            --network.backbone.ood_number 10000 \
-            --network.backbone.name  ${backbone} \
-            --network.backbone.text_prompt ${prompt} \
-            --network.backbone.text_center True \
-            --network.pretrained False \
-            --postprocessor.APS_mode False \
-            --postprocessor.name ants \
-            --postprocessor.postprocessor_args.group_num ${group_num}  \
-            --postprocessor.postprocessor_args.random_permute ${random_permute}  \
-            --postprocessor.postprocessor_args.in_score ${in_score}  \
-            --postprocessor.postprocessor_args.neglabel_init_flag ${neglabel_init_flag}  \
-            --postprocessor.postprocessor_args.eta ${eta}  \
-            --postprocessor.postprocessor_args.ens_stop_step ${ens_stop_step}  \
-            --postprocessor.postprocessor_args.mllm_model_type ${mllm_model_type}  \
-            --num_gpus 1 --num_workers 8 \
-            --merge_option merge \
-            --output_dir ./cvpr_reimp/ \
-            --mark ${datasetconfig}_${in_score}_beta${beta}_thres${thres}_gap${gap}_memleng${memleng}_lambda${lambdaval}_group_num_${group_num}_random_${random_permute}_ood
+#!/usr/bin/env bash
+# Run ANTS on ImageNet far-OOD benchmarks.
+#
+# Every setting can be overridden with an environment variable, for example:
+# CUDA_DEVICE=0 GROUP_NUMS="100 50" bash scripts/ood/ants/imagenet.sh
+
+run_far_ood() (
+# using ENS activation-aware scores
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+source "${SCRIPT_DIR}/common.sh"
+
+PYTHON_BIN="${PYTHON_BIN:-python}"
+CUDA_DEVICE="${CUDA_DEVICE:-1}"
+TEXT_PROMPT="${TEXT_PROMPT:-nice}"
+IN_SCORE="${IN_SCORE:-far_only}"
+OOD_SPLIT="${OOD_SPLIT:-farood}"
+RANDOM_PERMUTE="${RANDOM_PERMUTE:-True}"
+BACKBONE="${BACKBONE:-ViT-B/16}"
+NEGLABEL_INIT_FLAG="${NEGLABEL_INIT_FLAG:-False}"
+SAVE_ENS_LABELS="${SAVE_ENS_LABELS:-True}"
+ACTIVATION_AWARE_ENS="${ACTIVATION_AWARE_ENS:-True}"
+ACTIVATION_NEGATIVE_COUNT="${ACTIVATION_NEGATIVE_COUNT:-500}"
+ACTIVATION_STEP="${ACTIVATION_STEP:-2}"
+ACTIVATION_GAP="${ACTIVATION_GAP:-0.5}"
+ACTIVATION_SCORE_QUEUE_SIZE="${ACTIVATION_SCORE_QUEUE_SIZE:-20000}"
+ETA="${ETA:-0.50}"
+MLLM_MODEL_TYPE="${MLLM_MODEL_TYPE:-QWEN}"
+BATCH_SIZE="${BATCH_SIZE:-256}"
+NUM_WORKERS="${NUM_WORKERS:-8}"
+TOTAL_CLASS_COUNT="${TOTAL_CLASS_COUNT:-11000}"
+NEGATIVE_LABEL_COUNT="${NEGATIVE_LABEL_COUNT:-10000}"
+OUTPUT_DIR="${OUTPUT_DIR:-./cvpr_reimp/}"
+
+read -r -a GROUP_NUM_VALUES <<< "${GROUP_NUMS:-100}"
+read -r -a ENSEMBLE_STEP_VALUES <<< "${ENS_STOP_STEPS:-10}"
+read -r -a DATASET_CONFIG_VALUES <<< \
+    "${DATASET_CONFIGS:-imagenet_traditional_four_ood}"
+
+ants_validate_settings
+
+for group_num in "${GROUP_NUM_VALUES[@]}"; do
+    for ensemble_steps in "${ENSEMBLE_STEP_VALUES[@]}"; do
+        for dataset_config in "${DATASET_CONFIG_VALUES[@]}"; do
+            run_ants_imagenet_experiment \
+                "${dataset_config}" "${group_num}" "${ensemble_steps}"
         done
-    done    
+    done
 done
 
+# dataset,FPR@95,AUROC,AUPR_IN,AUPR_OUT,ACC
+# inaturalist,0.77,99.73,99.94,98.68,66.83
+# sun,5.70,98.82,99.75,94.89,66.83
+# places,23.13,95.46,98.88,85.72,66.83
+# dtd,15.08,97.10,99.63,84.65,66.83
+# farood,11.17,97.78,99.55,90.98,66.83
 
+# Run the original ENS scoring as a baseline after the activation-aware run.
+# ACTIVATION_AWARE_ENS=False
+
+# ants_validate_settings
+
+# for group_num in "${GROUP_NUM_VALUES[@]}"; do
+#     for ensemble_steps in "${ENSEMBLE_STEP_VALUES[@]}"; do
+#         for dataset_config in "${DATASET_CONFIG_VALUES[@]}"; do
+#             run_ants_imagenet_experiment \
+#                 "${dataset_config}" "${group_num}" "${ensemble_steps}"
+#         done
+#     done
+# done
+
+# dataset,FPR@95,AUROC,AUPR_IN,AUPR_OUT,ACC
+# inaturalist,0.73,99.69,99.93,98.76,66.83
+# sun,5.68,98.76,99.73,94.97,66.83
+# places,32.92,94.29,98.56,84.05,66.83
+# dtd,21.73,96.47,99.54,85.07,66.83
+# farood,15.27,97.30,99.44,90.71,66.83
+)
+
+run_near_ood() (
+# Evaluate ImageNet near-OOD datasets using only VSNL near-generated labels.
+#
+# ENS far-label generation and the initial negative-label bank are disabled.
+# VSNL is initialized from the first batch so near_only does not spend the
+# first ten batches on the base NegLabel fallback.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+source "${SCRIPT_DIR}/common.sh"
+
+PYTHON_BIN="${PYTHON_BIN:-python}"
+CUDA_DEVICE="${CUDA_DEVICE:-1}"
+TEXT_PROMPT="${TEXT_PROMPT:-nice}"
+IN_SCORE="${IN_SCORE:-near_only}"
+OOD_SPLIT="${OOD_SPLIT:-nearood}"
+RANDOM_PERMUTE="${RANDOM_PERMUTE:-True}"
+BACKBONE="${BACKBONE:-ViT-B/16}"
+NEGLABEL_INIT_FLAG="${NEGLABEL_INIT_FLAG:-False}"
+SAVE_ENS_LABELS="${SAVE_ENS_LABELS:-False}"
+ETA="${ETA:-0.50}"
+MLLM_MODEL_TYPE="${MLLM_MODEL_TYPE:-QWEN}"
+NEAR_LABEL_START_BATCH="${NEAR_LABEL_START_BATCH:-1}"
+NEAR_LABEL_INTERVAL="${NEAR_LABEL_INTERVAL:-40}"
+BATCH_SIZE="${BATCH_SIZE:-256}"
+NUM_WORKERS="${NUM_WORKERS:-8}"
+TOTAL_CLASS_COUNT="${TOTAL_CLASS_COUNT:-11000}"
+NEGATIVE_LABEL_COUNT="${NEGATIVE_LABEL_COUNT:-10000}"
+OUTPUT_DIR="${OUTPUT_DIR:-./cvpr_reimp/}"
+
+read -r -a GROUP_NUM_VALUES <<< "${GROUP_NUMS:-100}"
+# Zero completely disables ENS far-label generation.
+read -r -a ENSEMBLE_STEP_VALUES <<< "${ENS_STOP_STEPS:-0}"
+read -r -a DATASET_CONFIG_VALUES <<< \
+    "${DATASET_CONFIGS:-imagenet_traditional_four_ood}"
+
+ants_validate_settings
+
+for group_num in "${GROUP_NUM_VALUES[@]}"; do
+    for ensemble_steps in "${ENSEMBLE_STEP_VALUES[@]}"; do
+        for dataset_config in "${DATASET_CONFIG_VALUES[@]}"; do
+            run_ants_imagenet_experiment \
+                "${dataset_config}" "${group_num}" "${ensemble_steps}"
+        done
+    done
+done
+
+# dataset,FPR@95,AUROC,AUPR_IN,AUPR_OUT,ACC
+# ssb_hard,60.19,85.01,84.55,84.04,66.82
+# ninco,59.63,81.04,97.22,32.48,66.83
+# nearood,59.91,83.03,90.88,58.26,66.83
+)
+
+run_far_ood
+run_near_ood
